@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AegisTwin — Supply Chain Digital Twin & Operational Decision Simulator">
+    <title>AegisTwin | Supply Chain Digital Twin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/twin.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-shell">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-brand">
+                    <div class="brand-logo">
+                        <div class="brand-mark">A</div>
+                        <div class="brand-text">
+                            AegisTwin
+                            <span>Control Tower</span>
+                        </div>
+                    </div>
+                </div>
+
+                <nav class="sidebar-nav">
+                    <div class="nav-label">Digital Twin Modules</div>
+
+                    <button class="tab-btn active" id="tab-live" onclick="switchTab('live')">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        Live Simulation
+                    </button>
+
+                    <button class="tab-btn" id="tab-scenarios" onclick="switchTab('scenarios')">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        Scenario &amp; Decision Lab
+                    </button>
+
+                    <button class="tab-btn" id="tab-suppliers" onclick="switchTab('suppliers')">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Supplier Risk (20)
+                    </button>
+
+                    <button class="tab-btn" id="tab-products" onclick="switchTab('products')">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                        </svg>
+                        Product Inventory (100)
+                    </button>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <button class="admin-toggle-btn" onclick="resetLiveTwin()">
+                    Reset Twin to Day 1
+                </button>
+            </div>
+        </aside>
+
+        <!-- Workspace -->
+        <main class="workspace">
+            <header class="topbar">
+                <div class="topbar-title">
+                    <h1 id="topbarMainTitle">Live Supply Chain Simulation</h1>
+                    <p id="topbarSubTitle">3 Warehouses • 20 Suppliers • 100 SKUs • 8 Distribution Hubs</p>
+                </div>
+                <div class="system-status">
+                    <div class="status-indicator" id="simClockBadge">
+                        <span class="status-dot"></span>
+                        <span id="simDayLabel">Day 1 — Live</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-scrollable">
+
+                <!-- TAB 1: LIVE SIMULATION -->
+                <section id="view-live">
+                    <div class="kpi-grid">
+                        <div class="kpi-tile">
+                            <div class="kpi-val" id="kpiInventory">—</div>
+                            <div class="kpi-lbl">Total Inventory Units</div>
+                        </div>
+                        <div class="kpi-tile kpi-success">
+                            <div class="kpi-val" id="kpiFillRate">—</div>
+                            <div class="kpi-lbl">Network Fill Rate</div>
+                        </div>
+                        <div class="kpi-tile kpi-danger">
+                            <div class="kpi-val" id="kpiLosses">—</div>
+                            <div class="kpi-lbl">Est. Financial Losses</div>
+                        </div>
+                        <div class="kpi-tile">
+                            <div class="kpi-val" id="kpiBottlenecks">—</div>
+                            <div class="kpi-lbl">Active Bottlenecks</div>
+                        </div>
+                        <div class="kpi-tile">
+                            <div class="kpi-val" id="kpiOpenPos">—</div>
+                            <div class="kpi-lbl">Open Purchase Orders</div>
+                        </div>
+                    </div>
+
+                    <!-- Live Network Topology Map -->
+                    <div class="card">
+                        <div class="card-header-bar">
+                            <div>
+                                <h2>Live End-to-End Network Topology</h2>
+                                <p class="sub-desc">Animated flow from 4 global supplier regions → 3 fulfillment warehouses → 8 distribution hubs.</p>
+                            </div>
+                            <div class="sim-controls">
+                                <button class="btn" id="btnPlayPause" onclick="togglePlay()">▶ Auto-Play</button>
+                                <button class="btn btn-outline" onclick="stepSimulation(1)">+1 Day</button>
+                                <button class="btn btn-outline" onclick="stepSimulation(7)">+7 Days</button>
+                            </div>
+                        </div>
+
+                        <div class="topology-wrap" style="margin-bottom: 1.15rem;">
+                            <svg id="topologySvg" class="topology-svg" viewBox="0 0 960 240" preserveAspectRatio="xMidYMid meet"></svg>
+                        </div>
+
+                        <div class="form-grid-3" style="margin-bottom: 1rem;">
+                            <div class="form-group">
+                                <label>Demand Surge Multiplier</label>
+                                <select class="form-control" id="liveDemandMult" onchange="applyLiveConfig()">
+                                    <option value="1.0">Normal Baseline (1.0x)</option>
+                                    <option value="1.15">+15% Seasonal Peak (1.15x)</option>
+                                    <option value="1.30">+30% Demand Surge (1.30x)</option>
+                                    <option value="1.50">+50% Extreme Spike (1.50x)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Warehouse Availability</label>
+                                <select class="form-control" id="liveUnavailWh" onchange="applyLiveConfig()">
+                                    <option value="">All 3 Warehouses Operational</option>
+                                    <option value="WH-EAST">WH-EAST (Newark) Unavailable</option>
+                                    <option value="WH-CENTRAL">WH-CENTRAL (Dallas) Unavailable</option>
+                                    <option value="WH-WEST">WH-WEST (Reno) Unavailable</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Transportation Cost Multiplier</label>
+                                <select class="form-control" id="liveTransportMult" onchange="applyLiveConfig()">
+                                    <option value="1.0">Standard Freight (1.0x)</option>
+                                    <option value="1.25">+25% Fuel Surcharge (1.25x)</option>
+                                    <option value="1.50">+50% Carrier Crisis (1.50x)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="wh-grid" id="warehouseGrid"></div>
+                    </div>
+
+                    <!-- Charts + Bottlenecks -->
+                    <div class="split-2">
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header-bar">
+                                <div>
+                                    <h2>Live Inventory &amp; Loss Trajectory</h2>
+                                    <p class="sub-desc">Daily network stock units vs cumulative estimated financial losses ($).</p>
+                                </div>
+                            </div>
+                            <div class="chart-wrap">
+                                <canvas id="liveChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header-bar">
+                                <div>
+                                    <h2>Supply Chain Bottlenecks</h2>
+                                    <p class="sub-desc">Real-time capacity, supplier, and SKU depletion alerts.</p>
+                                </div>
+                            </div>
+                            <div class="table-responsive" style="max-height: 260px;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th style="width:28%;">Type</th>
+                                            <th style="width:45%;">Entity &amp; Impact</th>
+                                            <th style="width:27%; text-align:center;">Severity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bottleneckTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Distribution Locations + Telemetry -->
+                    <div class="split-2">
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header-bar">
+                                <div>
+                                    <h2>Distribution Locations (8 Hubs)</h2>
+                                    <p class="sub-desc">Daily demand fulfillment, rerouted volume, and regional fill rate.</p>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Location</th>
+                                            <th>Primary WH</th>
+                                            <th style="text-align:right;">Demand</th>
+                                            <th style="text-align:right;">Rerouted</th>
+                                            <th style="text-align:center;">Fill Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dcTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header-bar">
+                                <div>
+                                    <h2>Digital Twin Event Telemetry</h2>
+                                    <p class="sub-desc">Live operational log stream.</p>
+                                </div>
+                            </div>
+                            <div class="terminal" id="simTerminal" style="max-height: 290px;">
+                                <div class="term-line"><span class="term-time">[Day 0]</span> Initializing supply chain twin...</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: SCENARIO & DECISION LAB -->
+                <section id="view-scenarios" style="display:none;">
+                    <div class="card admin-card">
+                        <div class="card-header-bar">
+                            <div>
+                                <h2>Future Operational Decision Simulator</h2>
+                                <p class="sub-desc">Configure a business disruption scenario, select proactive operational decisions, and simulate 30 days ahead to quantify losses avoided.</p>
+                            </div>
+                            <button class="btn" onclick="runDecisionLab()">Run 30-Day Simulation</button>
+                        </div>
+
+                        <div class="preset-bar">
+                            <button class="btn btn-outline btn-sm" onclick="applyPreset('supplier_delay')">Preset: Top Supplier Delayed 14d</button>
+                            <button class="btn btn-outline btn-sm" onclick="applyPreset('demand_30')">Preset: +30% Demand Surge</button>
+                            <button class="btn btn-outline btn-sm" onclick="applyPreset('transport_spike')">Preset: +45% Transport Cost</button>
+                            <button class="btn btn-outline btn-sm" onclick="applyPreset('wh_outage')">Preset: WH-EAST Unavailable</button>
+                            <button class="btn btn-outline btn-sm" onclick="applyPreset('compound')">Preset: Compound Crisis</button>
+                        </div>
+
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label>Delayed Supplier</label>
+                                <select class="form-control" id="scSupplier">
+                                    <option value="">None</option>
+                                    <option value="ALL_HIGH_RISK">All High-Risk Suppliers (Risk ≥ 60)</option>
+                                    <option value="SUP-01">SUP-01 — Shenzhen Precision Micro</option>
+                                    <option value="SUP-02">SUP-02 — Taipei Silicon Foundry</option>
+                                    <option value="SUP-05">SUP-05 — Ho Chi Minh Assembly</option>
+                                    <option value="SUP-11">SUP-11 — Izmir Packaging</option>
+                                    <option value="SUP-18">SUP-18 — Sao Paulo Raw Resins</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Supplier Delay (Days)</label>
+                                <input type="number" class="form-control" id="scDelayDays" value="10" min="0" max="30">
+                            </div>
+                            <div class="form-group">
+                                <label>Demand Change (%)</label>
+                                <input type="number" class="form-control" id="scDemandPct" value="30" min="-30" max="100" step="5">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label>Transportation Cost Increase (%)</label>
+                                <input type="number" class="form-control" id="scTransportPct" value="25" min="0" max="150" step="5">
+                            </div>
+                            <div class="form-group">
+                                <label>Unavailable Warehouse</label>
+                                <select class="form-control" id="scUnavailWh">
+                                    <option value="">None (All Operational)</option>
+                                    <option value="WH-EAST">WH-EAST (Newark, NJ)</option>
+                                    <option value="WH-CENTRAL">WH-CENTRAL (Dallas, TX)</option>
+                                    <option value="WH-WEST">WH-WEST (Reno, NV)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Simulation Horizon (Days)</label>
+                                <input type="number" class="form-control" id="scHorizon" value="30" min="14" max="90">
+                            </div>
+                        </div>
+
+                        <h3 style="font-size:0.88rem; color:var(--accent-cyan); text-transform:uppercase; letter-spacing:0.06em; margin: 1rem 0 0.25rem;">Proactive Operational Decisions to Test</h3>
+                        <div class="decision-grid">
+                            <label class="decision-option">
+                                <input type="checkbox" id="decSafetyStock" checked>
+                                <div>
+                                    <div class="decision-title">Increase Safety Stock &amp; Reorder Buffer (+35%)</div>
+                                    <div class="decision-desc">Pre-emptively raises reorder points across all 100 SKUs to absorb demand spikes and lead-time variance.</div>
+                                </div>
+                            </label>
+                            <label class="decision-option">
+                                <input type="checkbox" id="decDualSource" checked>
+                                <div>
+                                    <div class="decision-title">Activate Dual-Sourcing &amp; Backup Suppliers</div>
+                                    <div class="decision-desc">Automatically routes POs to secondary qualified suppliers when primary delay ≥ 3 days or risk ≥ 65.</div>
+                                </div>
+                            </label>
+                            <label class="decision-option">
+                                <input type="checkbox" id="decRebalance" checked>
+                                <div>
+                                    <div class="decision-title">Dynamic Inter-Warehouse Rebalancing</div>
+                                    <div class="decision-desc">Transships surplus stock between operational warehouses to prevent regional stockouts.</div>
+                                </div>
+                            </label>
+                            <label class="decision-option">
+                                <input type="checkbox" id="decExpedite">
+                                <div>
+                                    <div class="decision-title">Expedited Air Freight for High-Criticality SKUs</div>
+                                    <div class="decision-desc">Cuts supplier lead time by 50% for top-25 critical SKUs at 1.8x inbound freight premium.</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Decision Lab Results -->
+                    <div id="decisionResultsArea" style="display:none;">
+                        <div class="kpi-grid">
+                            <div class="kpi-tile kpi-success">
+                                <div class="kpi-val delta-pos" id="resLossAvoided">$0</div>
+                                <div class="kpi-lbl">Financial Loss Avoided</div>
+                            </div>
+                            <div class="kpi-tile kpi-success">
+                                <div class="kpi-val delta-pos" id="resFillGain">+0.0%</div>
+                                <div class="kpi-lbl">Fill Rate Improvement</div>
+                            </div>
+                            <div class="kpi-tile">
+                                <div class="kpi-val" id="resStockoutsPrevented">0</div>
+                                <div class="kpi-lbl">Stockout Units Prevented</div>
+                            </div>
+                            <div class="kpi-tile">
+                                <div class="kpi-val" id="resBottlenecksResolved">0</div>
+                                <div class="kpi-lbl">Bottlenecks Resolved</div>
+                            </div>
+                        </div>
+
+                        <div class="split-2">
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header-bar">
+                                    <div>
+                                        <h2>Cumulative Financial Loss Comparison</h2>
+                                        <p class="sub-desc">Baseline vs Unmitigated Stress vs Mitigated Operational Decisions.</p>
+                                    </div>
+                                </div>
+                                <div class="chart-wrap">
+                                    <canvas id="scenarioChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header-bar">
+                                    <div>
+                                        <h2>30-Day Outcome Matrix</h2>
+                                        <p class="sub-desc">Side-by-side financial and service-level comparison.</p>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Metric</th>
+                                                <th style="text-align:right;">Baseline</th>
+                                                <th style="text-align:right;">Stressed</th>
+                                                <th style="text-align:right;">With Decisions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="comparisonTableBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: SUPPLIER RISK SCORES -->
+                <section id="view-suppliers" style="display:none;">
+                    <div class="card">
+                        <div class="card-header-bar">
+                            <div>
+                                <h2>Supplier Risk &amp; Resilience Registry (20 Suppliers)</h2>
+                                <p class="sub-desc">Composite risk scores factoring geopolitical exposure, reliability, lead time, and single-source SKU concentration.</p>
+                            </div>
+                            <button class="btn btn-outline" onclick="loadSuppliers()">Refresh Risk Scores</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width:10%;">ID</th>
+                                        <th style="width:24%;">Supplier Name</th>
+                                        <th style="width:14%;">Region</th>
+                                        <th style="width:10%; text-align:right;">Lead Time</th>
+                                        <th style="width:10%; text-align:right;">Reliability</th>
+                                        <th style="width:10%; text-align:right;">SKUs (Single)</th>
+                                        <th style="width:10%; text-align:right;">Risk Score</th>
+                                        <th style="width:12%; text-align:center;">Risk Tier</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="suppliersTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: PRODUCT INVENTORY (100 SKUs) -->
+                <section id="view-products" style="display:none;">
+                    <div class="card">
+                        <div class="card-header-bar">
+                            <div>
+                                <h2>Global Product Inventory (100 SKUs)</h2>
+                                <p class="sub-desc">Live stock distribution across Newark, Dallas, and Reno fulfillment hubs.</p>
+                            </div>
+                            <button class="btn btn-outline" onclick="loadProducts()">Refresh Inventory</button>
+                        </div>
+
+                        <div class="filter-bar">
+                            <input type="text" class="form-control" id="skuSearchInput" placeholder="Search SKU or product name..." oninput="filterProducts()">
+                            <select class="form-control" id="skuStatusFilter" onchange="filterProducts()">
+                                <option value="">All Statuses</option>
+                                <option value="STOCKOUT">Stockout</option>
+                                <option value="LOW STOCK">Low Stock</option>
+                                <option value="HEALTHY">Healthy</option>
+                            </select>
+                            <select class="form-control" id="skuCatFilter" onchange="filterProducts()">
+                                <option value="">All Categories</option>
+                                <option value="Electronics">Electronics</option>
+                                <option value="Industrial Components">Industrial Components</option>
+                                <option value="Packaging">Packaging</option>
+                                <option value="Raw Materials">Raw Materials</option>
+                                <option value="Finished Goods">Finished Goods</option>
+                            </select>
+                        </div>
+
+                        <div class="table-responsive" style="max-height: 540px;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>SKU</th>
+                                        <th>Product Name</th>
+                                        <th>Category</th>
+                                        <th style="text-align:right;">Daily Demand</th>
+                                        <th style="text-align:right;">WH-EAST</th>
+                                        <th style="text-align:right;">WH-CENTRAL</th>
+                                        <th style="text-align:right;">WH-WEST</th>
+                                        <th style="text-align:right;">Total Stock</th>
+                                        <th style="text-align:center;">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="productsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+
+</html>
